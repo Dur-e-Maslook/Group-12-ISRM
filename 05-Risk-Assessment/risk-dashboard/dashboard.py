@@ -59,6 +59,39 @@ for row in rows[1:]:
 
 risks.sort(key=sort_key)
 
+# ---- Step 12: read the other sheets for the Overview tab ----
+profile = {}
+for row in workbook["University Profile"].iter_rows(min_row=2, values_only=True):
+    if row[1]:
+        profile[str(row[1]).strip()] = row[2]
+
+assets = []
+for row in workbook["Asset Inventory"].iter_rows(min_row=2, values_only=True):
+    if row[0]:
+        assets.append({"id": row[0], "name": row[1], "hosting": row[5], "importance": row[10]})
+
+threat_ids = []
+for row in workbook["Threat Register"].iter_rows(min_row=2, values_only=True):
+    if row[0]:
+        threat_ids.append(row[0])
+
+# Edit this list as your work progresses. Status can be: Done, Draft or Not started.
+DELIVERABLES = [
+    ("1", "System boundary, assumptions and asset inventory", "Draft", "Boundary diagram, University Profile document, Asset Inventory sheet"),
+    ("2", "Threat and vulnerability register", "Draft", "Threat Register sheet"),
+    ("3", "Risk matrix and prioritized risk register", "Draft", "Risk Matrix sheet, Risk register sheet, Risks tab"),
+    ("4", "Risk treatment plan with owners and target dates", "Draft", "Risk register sheet (TR01 and onwards)"),
+    ("5", "Mapping of controls to NIST CSF 2.0", "Draft", "Mapping column; still to be verified against the official NIST document"),
+    ("6a", "Technical report", "Not started", ""),
+    ("6b", "Presentation", "Not started", ""),
+    ("6c", "Demo video (5 to 8 minutes)", "Not started", ""),
+    ("+", "Data-flow diagram", "Not started", "Required by the master plan"),
+    ("+", "Dashboard (extra credit)", "Draft", "This page"),
+    ("+", "Business impact analysis (extra credit)", "Draft", "Business Impact Analysis sheet"),
+    ("+", "Tabletop incident scenario (extra credit)", "Draft", "Scenario written; the exercise has not been run yet"),
+]
+STATUS_COLORS = {"Done": "#81c784", "Draft": "#ffd54f", "Not started": "#cfd8dc"}
+
 levels = ["High", "Medium", "Low"]
 inherent_counts = {}
 residual_counts = {}
@@ -185,6 +218,82 @@ def full_register_html(risks):
     return out + '</table>'
 
 
+# ---- Step 12: Overview tab ----
+def count_by(items, key):
+    counts = {}
+    for item in items:
+        value = item[key]
+        counts[value] = counts.get(value, 0) + 1
+    return counts
+
+
+def plain_card(number, label, color):
+    return ('<div class="card" style="border-top:5px solid ' + color + '">'
+            '<div class="number">' + str(number) + '</div><div class="label">' + label + '</div></div>')
+
+
+def check_line(ok, text):
+    mark = "OK" if ok else "PROBLEM"
+    color = "#81c784" if ok else "#e57373"
+    return ('<div class="checkline"><span class="badge" style="background:' + color + '">' + mark +
+            '</span> ' + html.escape(text) + '</div>')
+
+
+def overview_html(cards):
+    out = '<h2>The university</h2>'
+    users = int(profile["Students"]) + int(profile["Faculty Members"]) + int(profile["Administrative Staff"]) + int(profile["IT Administrators"])
+    out = out + plain_card(profile["Students"], "Students", "#607d8b")
+    out = out + plain_card(profile["Faculty Members"], "Faculty members", "#607d8b")
+    out = out + plain_card(profile["Administrative Staff"], "Administrative staff", "#607d8b")
+    out = out + plain_card(profile["IT Administrators"], "IT administrators", "#607d8b")
+    out = out + plain_card(users, "Individual accounts", "#607d8b")
+    out = out + plain_card(profile["Number of Laboratories"], "Computer laboratories", "#607d8b")
+    out = out + ('<div class="sub">Hosting model: ' + html.escape(str(profile["Hosting Model"])) +
+                 '. Network segments: ' + html.escape(str(profile["Wi-Fi Networks"])) + '.</div>')
+
+    hosting = count_by(assets, "hosting")
+    importance = count_by(assets, "importance")
+    owners = sorted(set(str(r["owner"]) for r in risks))
+    treatments = 0
+    for r in risks:
+        if str(r["controls"]).startswith("TR"):
+            treatments = treatments + 1
+
+    out = out + '<h2>The project in numbers</h2>'
+    out = out + plain_card(len(assets), "Assets", "#607d8b")
+    out = out + plain_card(hosting.get("Cloud", 0), "Cloud-hosted assets", "#64b5f6")
+    out = out + plain_card(hosting.get("On-Campus", 0), "On-campus assets", "#64b5f6")
+    out = out + plain_card(len(threat_ids), "Threat scenarios", "#607d8b")
+    out = out + plain_card(len(risks), "Risks", "#607d8b")
+    out = out + plain_card(treatments, "Treatments", "#607d8b")
+    out = out + plain_card(len(owners), "Risk owners", "#607d8b")
+    out = out + '<div class="sub">Risk owners: ' + html.escape(", ".join(owners)) + '.</div>'
+
+    out = out + '<h2>Assets by importance</h2>'
+    for name in levels:
+        out = out + plain_card(importance.get(name, 0), name + " importance", COLORS[name])
+
+    out = out + '<h2>Risk snapshot</h2><div class="sub">Click a card to open those risks in the Risks tab.</div>' + cards
+
+    used_assets = [r["asset"] for r in risks]
+    asset_ids = [a["id"] for a in assets]
+    no_risk = [a for a in asset_ids if a not in used_assets]
+    bad_asset = [r["id"] for r in risks if r["asset"] not in asset_ids]
+    out = out + '<h2>Consistency checks</h2>'
+    out = out + check_line(len(no_risk) == 0, "Every asset has at least one risk" + ("" if not no_risk else ": " + ", ".join(no_risk)))
+    out = out + check_line(len(bad_asset) == 0, "Every risk points to an asset in the inventory" + ("" if not bad_asset else ": " + ", ".join(bad_asset)))
+    out = out + check_line(len(threat_ids) == len(risks), "Threat scenarios (" + str(len(threat_ids)) + ") and risks (" + str(len(risks)) + ") match in number")
+    out = out + '<div class="sub">The full checks are in check.py.</div>'
+
+    out = out + '<h2>Deliverables progress</h2>'
+    out = out + '<div class="sub">Edit the DELIVERABLES list in dashboard.py to update this table.</div>'
+    out = out + '<table class="reg"><tr><th>No.</th><th>Deliverable</th><th>Status</th><th>Where</th></tr>'
+    for number, name, status, where in DELIVERABLES:
+        out = out + ('<tr><td>' + number + '</td><td>' + html.escape(name) + '</td><td><span class="badge" style="background:' +
+                     STATUS_COLORS[status] + '">' + status + '</span></td><td>' + html.escape(where) + '</td></tr>')
+    return out + '</table>'
+
+
 cards = make_card(len(risks), "Total risks", "#607d8b", "resetAll()")
 for name in levels:
     cards = cards + make_card(inherent_counts[name], name + " now (inherent)", COLORS[name],
@@ -198,12 +307,13 @@ matrices = (matrix_html(inherent_matrix, "Inherent risk matrix", "inh") +
 bars = bars_html(inherent_counts, residual_counts, len(risks))
 top_table = top_table_html(risks, 10)
 full_register = full_register_html(risks)
+overview = overview_html(cards)
 
 page = """<!DOCTYPE html>
 <html>
 <head>
 <meta charset="utf-8">
-<title>MAD HOUSE University - Risk Dashboard</title>
+<title>MAD HOUSE University - Project Dashboard</title>
 <style>
   body { font-family: Arial, sans-serif; background: #f4f6f8; margin: 0; padding: 20px; }
   h1 { margin: 0 0 4px 0; }
@@ -241,12 +351,25 @@ page = """<!DOCTYPE html>
   .reg tr.risk { cursor: pointer; }
   .reg tr.risk:hover { background: #eef3f7; }
   .detail td { background: #fafafa; font-size: 12px; line-height: 1.6; padding: 10px 14px; }
+  .nav { margin: 6px 0 4px 0; }
+  .nav button { padding: 9px 18px; border: 0; background: #cfd8dc; margin-right: 4px; cursor: pointer; font-size: 14px; }
+  .nav button.active { background: #37474f; color: white; }
+  .checkline { margin-bottom: 6px; font-size: 14px; }
   .badge { padding: 2px 7px; border-radius: 10px; font-size: 12px; white-space: nowrap; }
 </style>
 </head>
 <body>
-<h1>MAD HOUSE University: Risk Dashboard</h1>
-<div class="sub">Source: MADHOUSE-Risk-Workbook.xlsx. Scores are calculated as Likelihood x Impact.</div>
+<h1>MAD HOUSE University: Project Dashboard</h1>
+<div class="sub">Information Security Risk Management for a Simulated University IT Environment (Group 12).
+Source: MADHOUSE-Risk-Workbook.xlsx. Risk scores are calculated as Likelihood x Impact.</div>
+<div class="nav">
+  <button id="btn-overview" onclick="showTab('overview')">Overview</button>
+  <button id="btn-risks" onclick="showTab('risks')">Risks</button>
+</div>
+<div id="tab-overview">
+__OVERVIEW__
+</div>
+<div id="tab-risks" style="display:none">
 <h2>Summary</h2>
 <div class="sub">Click a card to filter the register. Click "Total risks" to reset.</div>
 __CARDS__
@@ -276,6 +399,7 @@ __ALL__
 <div class="note">Levels: score 1-2 Low, 3-4 Medium, 6-9 High. Residual risk is the expected risk after the
 proposed controls are applied. The controls are proposed, not yet implemented or verified, so residual
 values are estimates and not results.</div>
+</div>
 <script>
 var cellMode = "";
 var cellL = 0;
@@ -283,6 +407,16 @@ var cellI = 0;
 var resLevel = "";
 var sortCol = "";
 var sortAsc = true;
+var tabs = ["overview", "risks"];
+
+function showTab(name) {
+  for (var i = 0; i < tabs.length; i++) {
+    var active = (tabs[i] === name);
+    document.getElementById("tab-" + tabs[i]).style.display = active ? "" : "none";
+    document.getElementById("btn-" + tabs[i]).className = active ? "active" : "";
+  }
+  window.scrollTo(0, 0);
+}
 
 function resetAll() {
   document.getElementById("level").value = "";
@@ -293,6 +427,7 @@ function resetAll() {
 }
 
 function pickLevel(mode, level) {
+  showTab("risks");
   resetAll();
   if (mode === "inh") {
     document.getElementById("level").value = level;
@@ -304,6 +439,7 @@ function pickLevel(mode, level) {
 }
 
 function pickCell(mode, l, i) {
+  showTab("risks");
   cellMode = mode;
   cellL = l;
   cellI = i;
@@ -312,6 +448,7 @@ function pickCell(mode, l, i) {
 }
 
 function openRisk(id) {
+  showTab("risks");
   resetAll();
   var rows = document.getElementById("register").rows;
   for (var i = 1; i < rows.length; i++) {
@@ -400,10 +537,12 @@ function applyFilter() {
   document.getElementById("cellinfo").innerText = info;
 }
 applyFilter();
+showTab("overview");
 </script>
 </body>
 </html>"""
 
+page = page.replace("__OVERVIEW__", overview)
 page = page.replace("__CARDS__", cards)
 page = page.replace("__MATRICES__", matrices)
 page = page.replace("__BARS__", bars)
