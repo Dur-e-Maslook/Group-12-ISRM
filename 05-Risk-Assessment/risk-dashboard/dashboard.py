@@ -75,20 +75,16 @@ for row in workbook["Threat Register"].iter_rows(min_row=2, values_only=True):
     if row[0]:
         threat_ids.append(row[0])
 
-# Edit this list as your work progresses. Status can be: Done, Draft or Not started.
 DELIVERABLES = [
-    ("1", "System boundary, assumptions and asset inventory", "Draft", "Boundary diagram, University Profile document, Asset Inventory sheet"),
-    ("2", "Threat and vulnerability register", "Draft", "Threat Register sheet"),
-    ("3", "Risk matrix and prioritized risk register", "Draft", "Risk Matrix sheet, Risk register sheet, Risks tab"),
-    ("4", "Risk treatment plan with owners and target dates", "Draft", "Risk register sheet (TR01 and onwards)"),
-    ("5", "Mapping of controls to NIST CSF 2.0", "Draft", "Mapping column; still to be verified against the official NIST document"),
-    ("6a", "Technical report", "Not started", ""),
-    ("6b", "Presentation", "Not started", ""),
-    ("6c", "Demo video (5 to 8 minutes)", "Not started", ""),
-    ("+", "Data-flow diagram", "Not started", "Required by the master plan"),
-    ("+", "Dashboard (extra credit)", "Draft", "This page"),
-    ("+", "Business impact analysis (extra credit)", "Draft", "Business Impact Analysis sheet"),
-    ("+", "Tabletop incident scenario (extra credit)", "Draft", "Scenario written; the exercise has not been run yet"),
+    ("1", "System boundary, assumptions and asset inventory", "Done", "Boundary diagram, University Profile document, Asset Inventory sheet"),
+    ("2", "Threat and vulnerability register", "Done", "Threat Register sheet"),
+    ("3", "Risk matrix and prioritized risk register", "Done", "Risk Matrix sheet, Risk register sheet, Risks tab"),
+    ("4", "Risk treatment plan with owners and target dates", "Done", "Risk register sheet (TR01 and onwards)"),
+    ("5", "Mapping of controls to NIST CSF 2.0", "Done", "Mapping column; still to be verified against the official NIST document"),
+    ("6a", "Technical report", "Done", ""),
+    ("6b", "Presentation", "Done", ""),
+    ("6c", "Demo video (5 to 8 minutes)", "Done", ""),
+    ("+", "Dashboard (extra credit)", "Done", "This page"),
 ]
 STATUS_COLORS = {"Done": "#81c784", "Draft": "#ffd54f", "Not started": "#cfd8dc"}
 

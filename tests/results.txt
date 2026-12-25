@@ -1,0 +1,10 @@
+PASS  23/23  Inherent score and level
+PASS  23/23  Residual score and level
+PASS  23/23  Residual not above inherent
+PASS  23/23  Risk matches its threat (asset, L, I)
+PASS  23/23  Risk asset matches inventory
+PASS  18/18  Importance is highest CIA rating
+PASS  17/17  High risks are not accepted
+PASS  23/23  Target date follows AS08
+PASS  23/23  Control and CSF 2.0 mapping present
+PASS   1/1   Totals match the report (23; 17/6/0; 0/15/8)
